@@ -32,13 +32,17 @@ class DetailWebClient:
     async def aclose(self) -> None:
         await self._client.aclose()
 
-    async def _post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+    async def _post(
+        self, path: str, payload: dict[str, Any], *, validation_error: str | None = None
+    ) -> dict[str, Any]:
         try:
             resp = await self._client.post(path, json=payload)
         except httpx.TimeoutException as exc:  # noqa: PERF203
             raise BackendUnavailable(f"timeout calling {path}") from exc
         except httpx.HTTPError as exc:
             raise BackendUnavailable(f"network error calling {path}: {exc}") from exc
+        if resp.status_code == 422 and validation_error is not None:
+            raise BackendError(422, validation_error)
         return self._parse(resp, path)
 
     async def _get(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -84,10 +88,21 @@ class DetailWebClient:
             f"/checks/{check_id}", params={"lang": lang or self._settings.lang}
         )
 
-    async def validate_robots(self, content: str, *, lang: str | None = None) -> dict[str, Any]:
-        """POST /tools/robots — валидация содержимого robots.txt."""
+    async def validate_robots(
+        self, content: str, *, lang: str | None = None, path: str | None = None
+    ) -> dict[str, Any]:
+        """POST /tools/robots — проверка robots.txt и его правил для указанного пути."""
         payload = {"content": content, "lang": lang or self._settings.lang}
-        return await self._post("/tools/robots", payload)
+        if path is None:
+            return await self._post("/tools/robots", payload)
+        if len(path) > 8192:
+            raise BackendError(422, "robots.txt page path must be at most 8192 characters")
+        payload["path"] = path
+        return await self._post(
+            "/tools/robots",
+            payload,
+            validation_error="robots.txt validation rejected the request. Check content, lang and path.",
+        )
 
     async def check_sitemap(self, url: str, *, lang: str | None = None) -> dict[str, Any]:
         """POST /tools/sitemap — фетч и разбор sitemap по URL."""

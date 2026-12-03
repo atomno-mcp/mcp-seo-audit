@@ -227,3 +227,64 @@ def test_format_meta_validation_and_head():
     out = format_meta(resp, lang="en")
     assert "✅ ok" in out["summary_text"]
     assert "<title>X</title>" in out["summary_text"]
+
+
+def test_format_robots_path_keeps_structure_and_does_not_repeat_query():
+    response = {
+        "valid": True,
+        "checked_path": "/help/setup?q=fixture-value",
+        "agent_rules": [
+            {
+                "agent": "OAI-SearchBot",
+                "role": "ai_search",
+                "role_label": "AI search",
+                "status": "allowed",
+                "rule": "Allow: /help/",
+                "rule_agent": "*",
+            },
+            {
+                "agent": "GPTBot",
+                "role": "training",
+                "role_label": "Training",
+                "status": "disallowed",
+                "rule": None,
+                "rule_agent": None,
+            },
+        ],
+    }
+    expected_ru = [
+        "Правила robots.txt для /help/setup",
+        "  OAI-SearchBot (AI search) — разрешён правилами robots.txt (Allow: /help/)",
+        "  GPTBot (Training) — запрещён правилами robots.txt",
+    ]
+    expected_en = [
+        "robots.txt rules for /help/setup",
+        "  OAI-SearchBot (AI search) — allowed by robots.txt (Allow: /help/)",
+        "  GPTBot (Training) — disallowed by robots.txt",
+    ]
+    for lang, expected in (("ru", expected_ru), ("en", expected_en)):
+        output = format_robots(response, lang=lang)
+        summary = output.pop("summary_text")
+        assert output == response
+        assert summary.splitlines()[-3:] == expected
+        assert "fixture-value" not in summary
+
+
+def test_format_robots_invalid_path_data_keeps_legacy_summary():
+    response = {"valid": True}
+    baseline = format_robots(response)["summary_text"]
+    incomplete = (
+        {"checked_path": "/help"},
+        {"checked_path": "/help", "agent_rules": []},
+        {"checked_path": "/help", "agent_rules": ["GPTBot"]},
+        {"checked_path": "/help", "agent_rules": [{"agent": "GPTBot"}]},
+        {
+            "checked_path": "/help",
+            "agent_rules": [{"agent": "GPTBot", "role_label": "Training", "status": "unknown"}],
+        },
+    )
+    for extension in incomplete:
+        data = {**response, **extension}
+        output = format_robots(data)
+        assert output.pop("summary_text") == baseline
+        assert output == data

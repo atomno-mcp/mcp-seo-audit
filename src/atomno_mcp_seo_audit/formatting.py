@@ -116,8 +116,8 @@ def format_diff(resp: dict[str, Any], *, lang: str = "ru") -> dict[str, Any]:
     lines.append(head)
     if sd is not None and sd != 0:
         lines.append(
-            (f"problem score {prev.get('score')} → {cur.get('score')}" if en
-             else f"проблемность {prev.get('score')} → {cur.get('score')}")
+            f"problem score {prev.get('score')} → {cur.get('score')}" if en
+             else f"проблемность {prev.get('score')} → {cur.get('score')}"
         )
 
     worsened = resp.get("worsened") or []
@@ -192,11 +192,11 @@ def format_explain(resp: dict[str, Any], *, lang: str = "ru") -> dict[str, Any]:
     fix = resp.get("fix")
     if why:
         lines.append("")
-        lines.append(("Why it matters:" if en else "Почему важно:"))
+        lines.append("Why it matters:" if en else "Почему важно:")
         lines.append(f"  {why}")
     if fix:
         lines.append("")
-        lines.append(("How to fix:" if en else "Как исправить:"))
+        lines.append("How to fix:" if en else "Как исправить:")
         lines.append(f"  {fix}")
     # advice_lang честно сообщает язык развёрнутых текстов (пока всегда ru).
     if en and resp.get("advice_lang") == "ru" and (why or fix):
@@ -300,5 +300,34 @@ def format_robots(resp: dict[str, Any], *, lang: str = "ru") -> dict[str, Any]:
         for it in issues:
             mark = {"fail": "❌", "warn": "⚠️"}.get(it.get("severity"), "•")
             lines.append(f"  {mark} {it.get('message')}")
+    lines.extend(_robots_path_lines(resp, en=en))
     result["summary_text"] = "\n".join(lines)
     return result
+
+
+def _robots_path_lines(resp: dict[str, Any], *, en: bool) -> list[str]:
+    path = resp.get("checked_path")
+    rules = resp.get("agent_rules")
+    if not isinstance(path, str) or not path.startswith("/") or not isinstance(rules, list) or not rules:
+        return []
+
+    heading = "robots.txt rules for" if en else "Правила robots.txt для"
+    lines = ["", f"{heading} {path.partition('?')[0]}"]
+    for entry in rules:
+        if not isinstance(entry, dict):
+            return []
+        agent = entry.get("agent")
+        role = entry.get("role_label")
+        status = entry.get("status")
+        if not isinstance(agent, str) or not isinstance(role, str):
+            return []
+        if status == "allowed":
+            verdict = "allowed by robots.txt" if en else "разрешён правилами robots.txt"
+        elif status == "disallowed":
+            verdict = "disallowed by robots.txt" if en else "запрещён правилами robots.txt"
+        else:
+            return []
+        rule = entry.get("rule")
+        directive = f" ({rule})" if isinstance(rule, str) and rule else ""
+        lines.append(f"  {agent} ({role}) — {verdict}{directive}")
+    return lines

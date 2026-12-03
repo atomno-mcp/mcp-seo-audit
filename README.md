@@ -48,10 +48,12 @@ interprets the readout — the two work best together.
   why it matters and how to fix it. Pass a `check_id` from `audit_site` or
   `list_checks`. Title and category are localized; detailed advice is currently
   in Russian (the `advice_lang` field reports this).
-- **`validate_robots(content, lang="ru")`** — paste a `robots.txt` and get back
+- **`validate_robots(content, lang="ru", path=None)`** — paste a `robots.txt` and get back
   syntax issues, whether a `Sitemap:` directive is present, whether CSS/JS is
   blocked from render bots, and which AI crawlers (GPTBot, ClaudeBot, …) are
-  explicitly blocked. No fetch — validates the text you provide.
+  explicitly blocked. Pass a page path such as /catalog/item to apply the
+  supplied rules to that path. A full HTTP(S) URL also works. The page itself
+  is never fetched.
 - **`check_sitemap(url, lang="ru")`** — fetches a sitemap by URL and reports its
   format (`urlset` / `sitemapindex`), URL count and common problems (404,
   non-XML content type, `http://` links, missing `<lastmod>`, the 50k-per-file

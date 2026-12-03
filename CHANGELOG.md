@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.4.9] - 2026-12-03
+
+### Added
+
+- У validate_robots появился необязательный параметр path для проверки правил
+  переданного robots.txt на конкретном пути страницы. Вызов без path работает
+  как прежде.
+
 ## [0.4.8] - 2026-09-01
 
 ### Docs

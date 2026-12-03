@@ -68,7 +68,8 @@ mcp: FastMCP = FastMCP(
         "category; explain_issue(check_id) returns a detailed why-it-matters and "
         "how-to-fix for a single check (ids come from audit_site or list_checks); "
         "validate_robots(content) checks a robots.txt for syntax, "
-        "sitemap directive, blocked CSS/JS and explicitly blocked AI crawlers; "
+        "sitemap directive, blocked CSS/JS and explicitly blocked AI crawlers, "
+        "with an optional path to check the supplied rules for a specific page; "
         "check_sitemap(url) fetches and parses a sitemap (format, URL count, "
         "common errors); build_jsonld(type, fields) generates a schema.org "
         "JSON-LD snippet; build_meta(fields) generates <head> meta tags (title, "
@@ -216,15 +217,27 @@ async def validate_robots(
         str,
         Field(description="Язык сообщений: 'ru' или 'en'.", pattern="^(ru|en)$"),
     ] = "ru",
+    path: Annotated[
+        str | None,
+        Field(
+            description=(
+                "Путь страницы, начинающийся с /, например /catalog/item. "
+                "Проверка правил переданного robots.txt для этого пути. "
+                "Допустим полный HTTP(S)-адрес. Сервер использует путь и параметры запроса. "
+                "Максимум 8192 символа."
+            ),
+        ),
+    ] = None,
 ) -> dict[str, Any]:
     """Проверить содержимое robots.txt: синтаксис, sitemap-директива, блокировка
     CSS/JS от рендер-ботов и явные запреты ИИ-краулеров (GPTBot, ClaudeBot и т.д.).
 
-    Передайте текст файла — фетч не выполняется, проверка локальная на бэкенде.
+    Передайте текст файла. С параметром path проверяются правила для указанного
+    пути. Содержимое страницы по этому адресу не запрашивается.
     """
     client = await _get_client()
     try:
-        raw = await client.validate_robots(content, lang=lang)
+        raw = await client.validate_robots(content, lang=lang, path=path)
     except SeoAuditError as exc:
         logger.warning("validate_robots failed: %s", exc)
         return {"error": str(exc)}

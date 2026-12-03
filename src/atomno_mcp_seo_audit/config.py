@@ -25,7 +25,7 @@ class Settings:
     lang: str
 
     @classmethod
-    def from_env(cls) -> "Settings":
+    def from_env(cls) -> Settings:
         base = (os.environ.get("DETAILWEB_API_BASE") or DEFAULT_API_BASE).rstrip("/")
         key = os.environ.get("DETAILWEB_API_KEY") or None
         try:
